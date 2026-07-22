@@ -24,6 +24,8 @@ services:
       TESAPI_LISTEN_ADDR: :8080
       TESAPI_DATABASE_URL: ${TESAPI_DATABASE_URL}
       TESAPI_LOG_LEVEL: ${TESAPI_LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:${TESAPI_PORT:-18080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
