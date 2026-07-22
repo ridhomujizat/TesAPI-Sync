@@ -1,0 +1,5 @@
+{$TESAPI_DOMAIN} {
+	reverse_proxy sync-server:8080
+	encode zstd gzip
+}
+

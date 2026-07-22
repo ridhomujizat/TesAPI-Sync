@@ -1,0 +1,9 @@
+.DS_Store
+.env
+.env.local
+bin/
+coverage.out
+web/node_modules/
+internal/dashboard/dist/*
+!internal/dashboard/dist/index.html
+

@@ -1,0 +1,38 @@
+:root {
+  --paper: #eee9dc;
+  --surface: #f6f2e7;
+  --ink: #17191f;
+  --muted: #62636a;
+  --blue: #242a80;
+  --orange: #c7542d;
+  --signal: #1f7751;
+  --danger: #b1372d;
+  --line: rgba(23, 25, 31, 0.16);
+  --line-strong: rgba(23, 25, 31, 0.32);
+  --display: Georgia, 'Times New Roman', serif;
+  --body: 'Trebuchet MS', Verdana, sans-serif;
+  --mono: 'Courier New', Courier, monospace;
+  color: var(--ink);
+  background: var(--paper);
+  font: 15px/1.5 var(--body);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+html { min-width: 320px; min-height: 100%; background-image: linear-gradient(rgba(36, 42, 128, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(36, 42, 128, 0.035) 1px, transparent 1px); background-size: 32px 32px; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input { font: inherit; }
+a:focus-visible { outline: 2px solid var(--orange); outline-offset: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero > * { animation: rise 500ms ease both; }
+  .hero .lede { animation-delay: 90ms; }
+  .panel { animation: rise 500ms 160ms ease both; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+

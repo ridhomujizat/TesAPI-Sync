@@ -1,0 +1,293 @@
+openapi: 3.1.0
+info:
+  title: TesAPI Sync API
+  version: 1.0.0
+  description: Independently versioned cloud synchronization API for TesAPI.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: sync.your-domain.tld
+        description: Self-hosted TesAPI Sync domain.
+paths:
+  /healthz:
+    get:
+      summary: Check process health
+      security: []
+      operationId: health
+      responses:
+        "200":
+          description: Process is healthy.
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /v1/capabilities:
+    get:
+      summary: Read server capabilities
+      security: []
+      operationId: capabilities
+      responses:
+        "200":
+          description: Supported API, schema, authentication, and feature versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, version, apiVersions, entitySchemaVersions, authentication, features]
+                properties:
+                  service: { type: string, const: tesapi-sync }
+                  version: { type: string }
+                  commit: { type: string }
+                  apiVersions: { type: array, items: { type: string } }
+                  entitySchemaVersions: { type: array, items: { type: integer } }
+                  authentication: { type: array, items: { type: string } }
+                  features: { type: array, items: { type: string } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /v1/enrollments/exchange:
+    post:
+      summary: Exchange a one-time enrollment token
+      security: []
+      operationId: exchangeEnrollment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enrollmentToken, deviceName]
+              properties:
+                enrollmentToken: { type: string, minLength: 32 }
+                deviceName: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        "201":
+          description: Device enrolled. The device token is returned exactly once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deviceToken, device, workspace]
+                properties:
+                  deviceToken: { type: string }
+                  device: { $ref: "#/components/schemas/Device" }
+                  workspace: { $ref: "#/components/schemas/Workspace" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/workspaces/{workspaceId}/snapshot:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      summary: Download a workspace snapshot
+      security: [{ deviceBearer: [] }]
+      operationId: getSnapshot
+      responses:
+        "200":
+          description: Current workspace entities and an initial opaque cursor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workspace, entities, cursor]
+                properties:
+                  workspace: { $ref: "#/components/schemas/Workspace" }
+                  entities: { type: array, items: { $ref: "#/components/schemas/Entity" } }
+                  cursor: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/workspaces/{workspaceId}/changes:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      summary: Pull ordered workspace changes
+      security: [{ deviceBearer: [] }]
+      operationId: getChanges
+      parameters:
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        "200":
+          description: Ordered changes after the supplied cursor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changes, cursor]
+                properties:
+                  changes: { type: array, items: { $ref: "#/components/schemas/Change" } }
+                  cursor: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/workspaces/{workspaceId}/mutations:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    post:
+      summary: Apply an atomic mutation batch
+      security: [{ deviceBearer: [] }]
+      operationId: applyMutations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mutations]
+              properties:
+                mutations:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: { $ref: "#/components/schemas/Mutation" }
+      responses:
+        "200":
+          description: Atomic batch accepted or previously accepted.
+        "409":
+          description: At least one entity base revision is stale. The batch is not applied.
+        "422": { $ref: "#/components/responses/BadRequest" }
+  /v1/workspaces/{workspaceId}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    post:
+      summary: Create a one-time device invitation
+      security: [{ deviceBearer: [] }]
+      operationId: createInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role]
+              properties:
+                role: { type: string, enum: [owner, editor, viewer] }
+                expiresInMinutes: { type: integer, minimum: 5, maximum: 1440, default: 60 }
+      responses:
+        "201": { description: One-time connection URL created. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/workspaces/{workspaceId}/devices:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      summary: List workspace devices
+      security: [{ deviceBearer: [] }]
+      operationId: listDevices
+      responses:
+        "200":
+          description: Workspace devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  devices: { type: array, items: { $ref: "#/components/schemas/Device" } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/workspaces/{workspaceId}/devices/{deviceId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - name: deviceId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      summary: Revoke a workspace device
+      security: [{ deviceBearer: [] }]
+      operationId: revokeDevice
+      responses:
+        "204": { description: Device membership and credentials revoked. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  securitySchemes:
+    deviceBearer:
+      type: http
+      scheme: bearer
+      description: Revocable device and workspace scoped credential.
+  parameters:
+    WorkspaceId:
+      name: workspaceId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: Invalid request.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: Device authentication is missing, expired, or revoked.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Forbidden:
+      description: The authenticated device role does not permit the action.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Resource not found or not visible to this device.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  schemas:
+    Workspace:
+      type: object
+      required: [id, name, schemaVersion, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        schemaVersion: { type: integer }
+        createdAt: { type: string, format: date-time }
+    Device:
+      type: object
+      required: [id, displayName, role, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        role: { type: string, enum: [owner, editor, viewer] }
+        createdAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+        revokedAt: { type: string, format: date-time }
+    Entity:
+      type: object
+      required: [entityId, workspaceId, entityType, schemaVersion, revision, deleted, updatedAt]
+      properties:
+        entityId: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        entityType: { type: string }
+        schemaVersion: { type: integer }
+        revision: { type: integer, format: int64 }
+        parentId: { type: string, format: uuid }
+        deleted: { type: boolean }
+        payload: {}
+        updatedAt: { type: string, format: date-time }
+    Change:
+      allOf:
+        - $ref: "#/components/schemas/Entity"
+        - type: object
+          required: [sequence, operation]
+          properties:
+            sequence: { type: integer, format: int64 }
+            operation: { type: string, enum: [create, update, delete] }
+    Mutation:
+      type: object
+      additionalProperties: false
+      required: [mutationId, entityId, entityType, operation, baseRevision, schemaVersion]
+      properties:
+        mutationId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        entityType:
+          type: string
+          enum: [workspace, collection, folder, request, request_example, saved_response_example, environment_definition, environment_variable_definition]
+        operation: { type: string, enum: [create, update, delete] }
+        baseRevision: { type: integer, format: int64, minimum: 0 }
+        schemaVersion: { type: integer, const: 1 }
+        parentId: { type: string, format: uuid }
+        payload: {}
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            requestId: { type: string }
