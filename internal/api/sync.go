@@ -70,7 +70,7 @@ type mutationRequest struct {
 func (s *Server) mutations(w http.ResponseWriter, r *http.Request) {
 	principal := principalFrom(r.Context())
 	if principal.Role == model.RoleViewer {
-		writeError(w, http.StatusForbidden, "read_only", "Viewer devices cannot modify this workspace", w.Header().Get("X-Request-ID"))
+		writeError(w, http.StatusForbidden, "workspace_read_only", "Viewer devices cannot modify this workspace", w.Header().Get("X-Request-ID"))
 		return
 	}
 	var request mutationRequest

@@ -15,14 +15,15 @@ const maxBodyBytes = 2 << 20
 
 // Server serves the sync API and embedded dashboard.
 type Server struct {
-	store     store.Store
-	publicURL string
-	logger    *slog.Logger
+	store         store.Store
+	publicURL     string
+	operatorToken string
+	logger        *slog.Logger
 }
 
 // New creates a sync API server.
-func New(data store.Store, publicURL string, logger *slog.Logger) *Server {
-	return &Server{store: data, publicURL: strings.TrimRight(publicURL, "/"), logger: logger}
+func New(data store.Store, publicURL, operatorToken string, logger *slog.Logger) *Server {
+	return &Server{store: data, publicURL: strings.TrimRight(publicURL, "/"), operatorToken: operatorToken, logger: logger}
 }
 
 // Handler builds the complete HTTP handler.
@@ -30,6 +31,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /v1/capabilities", s.capabilities)
+	mux.Handle("POST /v1/operator/workspaces", http.HandlerFunc(s.createOperatorWorkspace))
 	mux.HandleFunc("POST /v1/enrollments/exchange", s.exchangeEnrollment)
 	mux.Handle("GET /v1/workspaces/{workspaceID}/snapshot", s.authenticated(http.HandlerFunc(s.snapshot)))
 	mux.Handle("GET /v1/workspaces/{workspaceID}/changes", s.authenticated(http.HandlerFunc(s.changes)))

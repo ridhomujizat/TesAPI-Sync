@@ -12,6 +12,7 @@ import (
 )
 
 type invitationRequest struct {
+	InviteeName      string `json:"inviteeName"`
 	Role             string `json:"role"`
 	ExpiresInMinutes int    `json:"expiresInMinutes"`
 }
@@ -29,6 +30,14 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	request.Role = strings.ToLower(strings.TrimSpace(request.Role))
+	request.InviteeName = strings.TrimSpace(request.InviteeName)
+	if request.InviteeName == "" {
+		request.InviteeName = "Teammate"
+	}
+	if len(request.InviteeName) > 80 {
+		writeError(w, http.StatusBadRequest, "invalid_invitee_name", "Invitee name must contain 1 to 80 characters", w.Header().Get("X-Request-ID"))
+		return
+	}
 	if request.Role != model.RoleOwner && request.Role != model.RoleEditor && request.Role != model.RoleViewer {
 		writeError(w, http.StatusBadRequest, "invalid_role", "Role must be owner, editor, or viewer", w.Header().Get("X-Request-ID"))
 		return
@@ -48,7 +57,7 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request) {
 	}
 	hash := security.TokenHash(token)
 	expiresAt := time.Now().Add(time.Duration(request.ExpiresInMinutes) * time.Minute)
-	id, err := s.store.CreateInvitation(r.Context(), principal, hash[:], request.Role, expiresAt)
+	id, err := s.store.CreateInvitation(r.Context(), principal, hash[:], request.InviteeName, request.Role, expiresAt)
 	if err != nil {
 		s.logger.ErrorContext(r.Context(), "create invitation", "error", err)
 		writeStoreError(w, r, err)
@@ -56,6 +65,7 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"id":            id,
+		"inviteeName":   request.InviteeName,
 		"role":          request.Role,
 		"expiresAt":     expiresAt,
 		"connectionUrl": fmt.Sprintf("%s/connect#enrollment=%s", s.publicURL, token),

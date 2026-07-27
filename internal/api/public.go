@@ -14,6 +14,10 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) capabilities(w http.ResponseWriter, _ *http.Request) {
+	features := []string{"enrollment", "snapshot", "changes", "mutations", "devices", "dashboard", "named-invitations", "viewer-read-only"}
+	if s.operatorToken != "" {
+		features = append(features, "operator-provisioning", "tesapi-enrollment-key-v1")
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"service":              "tesapi-sync",
 		"version":              version.Version,
@@ -21,7 +25,7 @@ func (s *Server) capabilities(w http.ResponseWriter, _ *http.Request) {
 		"apiVersions":          []string{"v1"},
 		"entitySchemaVersions": []int{1},
 		"authentication":       []string{"device-bearer-v1"},
-		"features":             []string{"enrollment", "snapshot", "changes", "mutations", "devices", "dashboard"},
+		"features":             features,
 	})
 }
 

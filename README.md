@@ -38,6 +38,12 @@ docker compose exec sync-server /app/tesapi-sync-admin create-workspace --name "
 Caddy obtains HTTPS automatically. The CLI prints a short-lived, one-time
 connection URL that can be pasted into TesAPI.
 
+To enable the dashboard's enrollment-key exchange form, set a long random
+`TESAPI_OPERATOR_TOKEN` in `.env`. Create an enrollment key in TesAPI,
+paste it into the dashboard, then copy the generated one-time sync URL back to
+TesAPI. The operator token is never sent to TesAPI desktop and is kept in the
+browser memory only. If it is unset, use the CLI provisioning flow.
+
 ## API
 
 - `GET /healthz`
@@ -54,4 +60,3 @@ the `/v1` protocol and capability response, never matching release numbers.
 ## License
 
 MIT
-

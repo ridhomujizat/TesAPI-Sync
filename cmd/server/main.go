@@ -50,7 +50,7 @@ func run() error {
 		return err
 	}
 
-	handler := api.New(postgres.New(pool), cfg.PublicURL, logger).Handler()
+	handler := api.New(postgres.New(pool), cfg.PublicURL, cfg.OperatorToken, logger).Handler()
 	server := &http.Server{
 		Addr:              cfg.ListenAddr,
 		Handler:           handler,

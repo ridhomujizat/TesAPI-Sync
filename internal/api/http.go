@@ -55,6 +55,8 @@ func writeStoreError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusForbidden, "forbidden", "This device is not permitted to perform that action", requestID)
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "The requested resource was not found", requestID)
+	case errors.Is(err, store.ErrConflict):
+		writeError(w, http.StatusConflict, "already_used", "This enrollment key was already used", requestID)
 	default:
 		writeError(w, http.StatusInternalServerError, "internal_error", "The server could not complete the request", requestID)
 	}

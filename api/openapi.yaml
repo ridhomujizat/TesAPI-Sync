@@ -73,6 +73,27 @@ paths:
                   device: { $ref: "#/components/schemas/Device" }
                   workspace: { $ref: "#/components/schemas/Workspace" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/operator/workspaces:
+    post:
+      summary: Consume a TesAPI enrollment key and create an owner sync URL
+      security: [{ operatorBearer: [] }]
+      operationId: createOperatorWorkspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enrollmentKey]
+              properties:
+                enrollmentKey: { type: string, minLength: 80, description: Short-lived tesapi-ek1 bootstrap key created in TesAPI. }
+                name: { type: string, minLength: 1, maxLength: 120, deprecated: true, description: Compatibility fallback for server-first provisioning. }
+                expiresInMinutes: { type: integer, minimum: 5, maximum: 1440, default: 60 }
+      responses:
+        "201": { description: Workspace created and owner connection URL returned once. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/workspaces/{workspaceId}/snapshot:
     parameters:
       - $ref: "#/components/parameters/WorkspaceId"
@@ -164,6 +185,7 @@ paths:
               additionalProperties: false
               required: [role]
               properties:
+                inviteeName: { type: string, minLength: 1, maxLength: 80 }
                 role: { type: string, enum: [owner, editor, viewer] }
                 expiresInMinutes: { type: integer, minimum: 5, maximum: 1440, default: 60 }
       responses:
@@ -203,6 +225,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 components:
   securitySchemes:
+    operatorBearer:
+      type: http
+      scheme: bearer
+      description: Deployment-configured operator credential. Never use in TesAPI desktop.
     deviceBearer:
       type: http
       scheme: bearer
